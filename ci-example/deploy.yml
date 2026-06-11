@@ -1,0 +1,23 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  eval-gate-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - name: Run evaluation suite
+        run: python -m src.evaluation.run_eval --out eval_results.json
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Check eval thresholds   # only deploy if quality + cost bars are met
+        run: |
+          python scripts/check_eval_thresholds.py \
+            --min-precision 0.75 --min-recall 0.65 --max-avg-cost 0.06
+      - name: Deploy
+        if: success()
+        run: echo "railway deploy (or your platform of choice)"
